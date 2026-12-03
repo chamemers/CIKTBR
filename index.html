@@ -237,7 +237,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-2)}
       <div class="card"><h3>By module</h3><div class="meta">Bugs created, still open, and most common root cause. Click a row to list its bugs.</div><div class="mt" id="b-modtbl"></div></div>
       <div class="card"><h3>By root cause (RCA)</h3><div class="meta">Share of bugs by origin</div><div class="bars" id="b-rca-bars"></div></div>
     </div>
-    <p class="note">Charts run Jan–Dec 2026; months after the latest data are left blank. December is month to date (to 4 Dec) and is left out of the after-base averages. The yellow line is bugs from the NFP (NIMBYX FAST PASS) board, excluding cancelled: with Module set to All it shows every NFP bug (most have no module yet); picking a module shows only NFP bugs tagged to it. The Module and Priority filters apply to it; RCA and Assignee do not, and % changes and clicks refer to EE bugs only. Counts use Created date (SGT). Weeks start Monday (ISO week numbers). Percentages compare each month (or week, in Week view) with the base month or base week you pick; with no base selected, each period is compared with the one before it. Week view has its own base week. The current week is week to date (to 4 Dec). ▲ means more bugs, ▼ means fewer. A bug tagged with two of these modules counts in both module rows.</p>
+    <p class="note">Charts run Jan–Dec 2026; months after the latest data are left blank. December is month to date (to 4 Dec) and is left out of the after-base averages. Pick "Unassigned (no module)" in Module to see EE bugs and NFP bugs that have no System Impacted value yet; they are not part of "All". The yellow line is bugs from the NFP (NIMBYX FAST PASS) board, excluding cancelled: with Module set to All it shows every NFP bug (most have no module yet); picking a module shows only NFP bugs tagged to it. The Module and Priority filters apply to it; RCA and Assignee do not, and % changes and clicks refer to EE bugs only. Counts use Created date (SGT). Weeks start Monday (ISO week numbers). Percentages compare each month (or week, in Week view) with the base month or base week you pick; with no base selected, each period is compared with the one before it. Week view has its own base week. The current week is week to date (to 4 Dec). ▲ means more bugs, ▼ means fewer. A bug tagged with two of these modules counts in both module rows.</p>
   </section>
 
   <section id="view-list" hidden>
@@ -281,12 +281,15 @@ const SUBS={"Autopilot-Downloader":["3Shape","ASConnect","Dentira","Dexis","DSCo
 const subNorm=v=>v.toLowerCase().replace(/[^a-z0-9]/g,"");
 const SUBCANON={};Object.values(SUBS).flat().forEach(n=>SUBCANON[subNorm(n)]=n);
 const canonSub=v=>{v=(v||"").trim();return v?(SUBCANON[subNorm(v)]||v):"";};
-const T = RAW.map(r=>({key:r[0],summary:r[1],type:r[2],status:r[3],cat:r[4],prio:r[5],sprint:r[6],
+const TALL = RAW.map(r=>({key:r[0],summary:r[1],type:r[2],status:r[3],cat:r[4],prio:r[5],sprint:r[6],
   mods:(r[7]?r[7].split(/\s*,\s*/):[]).filter(m=>MODS.includes(m)),modsRaw:r[7],rca:r[8]?rcaOf(r[8]):(r[2]==="Bug"?"Others":""),rcaRaw:r[8],assignee:r[9],reporter:r[10],created:r[11],resolved:r[12],sp:r[13]||0,sub:canonSub(r[14]),month:r[11].slice(0,7),week:weekKey(r[11]),
-  rMonth:r[12]?r[12].slice(0,7):"",rWeek:r[12]?weekKey(r[12]):"",days:r[12]?(new Date(r[12].replace(" ","T"))-new Date(r[11].replace(" ","T")))/864e5:null})).filter(t=>t.mods.length);
+  rMonth:r[12]?r[12].slice(0,7):"",rWeek:r[12]?weekKey(r[12]):"",days:r[12]?(new Date(r[12].replace(" ","T"))-new Date(r[11].replace(" ","T")))/864e5:null}));
+const T=TALL.filter(t=>t.mods.length);
 T.forEach(t=>t.modsRaw=t.mods.join(", "));
+const UNA="Unassigned (no module)";
+const TU=TALL.filter(t=>!t.modsRaw).map(t=>Object.assign(t,{mods:[UNA],modsRaw:""}));
 const NFP=NFP_RAW.map(r=>({key:r[0],summary:r[1],status:r[2],cat:r[3],prio:r[4],modsRaw:r[5],mods:r[5]?r[5].split(/\s*,\s*/):[],created:r[7],month:r[7].slice(0,7),week:weekKey(r[7])}));
-const OUT_OF_SCOPE=RAW.length-T.length;
+const OUT_OF_SCOPE=RAW.length-T.length-TU.length;
 const TYPES=["Story","Task","Bug"];
 const TC={Story:"--story",Task:"--task",Bug:"--bug",Rework:"--rework"};
 const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -375,7 +378,7 @@ function renderDash(){
 // ---- tickets list
 const tQ=document.getElementById("t-q"),tType=document.getElementById("t-type"),tMod=document.getElementById("t-mod"),tSub=document.getElementById("t-sub"),tMonth=document.getElementById("t-month"),tWeek=document.getElementById("t-week"),tStat=document.getElementById("t-stat"),tPrio=document.getElementById("t-prio"),tAssg=document.getElementById("t-assg"),tSprint=document.getElementById("t-sprint"),tRca=document.getElementById("t-rca");
 let statCat="";
-fill("t-type",["Story","Task","Bug","Rework"]);fill("t-mod",MODS);fill("t-sub",[...new Set([...Object.values(SUBS).flat(),...T.map(t=>t.sub).filter(Boolean)])].sort((a,b)=>a.localeCompare(b)).concat(["(not set)"]));fill("t-month",months.slice(0,NLIVE),"All",mLabel);fill("t-week",[...new Set(T.map(t=>t.week))].sort().reverse(),"All",wLabel);
+fill("t-type",["Story","Task","Bug","Rework"]);fill("t-mod",[...MODS,UNA]);fill("t-sub",[...new Set([...Object.values(SUBS).flat(),...T.map(t=>t.sub).filter(Boolean)])].sort((a,b)=>a.localeCompare(b)).concat(["(not set)"]));fill("t-month",months.slice(0,NLIVE),"All",mLabel);fill("t-week",[...new Set(T.map(t=>t.week))].sort().reverse(),"All",wLabel);
 const sts=uniq(t=>t.status).sort((a,b)=>STATUS_ORDER.indexOf(a)-STATUS_ORDER.indexOf(b));fill("t-stat",sts);
 fill("t-prio",PRIOS);fill("t-assg",uniq(t=>t.assignee).sort());
 fill("t-sprint",uniq(t=>t.sprint).sort((a,b)=>(parseInt(b.replace(/\D/g,""))||0)-(parseInt(a.replace(/\D/g,""))||0)));
@@ -388,7 +391,7 @@ const catColor={"Done":"--done","In Progress":"--prog","To Do":"--todo"};
 const PO={BLOCKER:0,HIGH:1,MEDIUM:2,LOW:3};
 function renderList(){
   head();const q=tQ.value.trim().toLowerCase();
-  let rows=T.filter(t=>(!q||[t.key,t.summary,t.assignee,t.reporter,t.sprint,t.modsRaw,t.sub].join(" ").toLowerCase().includes(q))
+  let rows=(tMod.value===UNA?TU:T).filter(t=>(!q||[t.key,t.summary,t.assignee,t.reporter,t.sprint,t.modsRaw,t.sub].join(" ").toLowerCase().includes(q))
     &&(!tType.value||t.type===tType.value)&&(!tMod.value||t.mods.includes(tMod.value))&&(!tSub.value||(tSub.value==="(not set)"?!t.sub:t.sub===tSub.value))&&(!tMonth.value||t.month===tMonth.value)&&(!tWeek.value||t.week===tWeek.value)
     &&(!tStat.value||t.status===tStat.value)&&(!statCat||t.cat===statCat)&&(!tPrio.value||t.prio===tPrio.value)&&(!tAssg.value||t.assignee===tAssg.value)
     &&(!tSprint.value||t.sprint===tSprint.value)&&(!tRca.value||t.rca===tRca.value));
@@ -397,7 +400,7 @@ function renderList(){
     else if(sortK==="key"){x=parseInt(x.split("-")[1]);y=parseInt(y.split("-")[1]);}
     else if(sortK==="resolved"&&(!x||!y)){return (!x&&!y)?0:(!x?1:-1);}
     return (x>y?1:x<y?-1:0)*sortD;});
-  document.getElementById("t-count").innerHTML=`<b>${rows.length}</b> of ${T.length} tickets${statCat?` · status category: ${esc(statCat)} <button class="btn" style="padding:1px 8px;font-size:12px" id="clr-cat">×</button>`:""}`;
+  document.getElementById("t-count").innerHTML=`<b>${rows.length}</b> of ${(tMod.value===UNA?TU:T).length} tickets${statCat?` · status category: ${esc(statCat)} <button class="btn" style="padding:1px 8px;font-size:12px" id="clr-cat">×</button>`:""}`;
   const c=["Story","Task","Bug","Rework"].map(t=>[t,rows.filter(r=>r.type===t).length]).filter(x=>x[1]);
   document.getElementById("t-break").textContent=c.map(([t,n])=>`${t} ${n}`).join(" · ");
   const cc=document.getElementById("clr-cat");if(cc)cc.onclick=()=>{statCat="";renderList();};
@@ -416,10 +419,10 @@ function resetList(){tQ.value="";[tType,tMod,tSub,tMonth,tWeek,tStat,tPrio,tAssg
 document.getElementById("t-reset").onclick=()=>{resetList();renderList();};
 
 // ---- bug analysis
-const BUGS=T.filter(t=>t.type==="Bug");
+const BUGS=T.filter(t=>t.type==="Bug");const BUGS_U=TU.filter(t=>t.type==="Bug");
 let gran="month",dim="mod";
 const bMod=document.getElementById("b-mod"),bPrio=document.getElementById("b-prio"),bRca=document.getElementById("b-rca"),bAssg=document.getElementById("b-assg");
-fill("b-mod",MODS);fill("b-prio",PRIOS);fill("b-rca",RCA6);fill("b-assg",[...new Set(BUGS.map(t=>t.assignee))].sort());
+fill("b-mod",[...MODS,UNA]);fill("b-prio",PRIOS);fill("b-rca",RCA6);fill("b-assg",[...new Set([...BUGS,...BUGS_U].map(t=>t.assignee))].sort());
 [bMod,bPrio,bRca,bAssg].forEach(e=>e.onchange=renderBugs);
 document.getElementById("b-reset").onclick=()=>{[bMod,bPrio,bRca,bAssg].forEach(e=>e.value="");renderBugs();};
 document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{gran=b.dataset.g;document.querySelectorAll("[data-g]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderBugs();});
@@ -427,7 +430,7 @@ document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{dim=b.dataset.d;
 const allWeeks=(()=>{const a=[],d=new Date(weekKey(T.reduce((m,t)=>t.created<m?t.created:m,"9"))+"T00:00:00"),end=weekKey(T.reduce((m,t)=>t.created>m?t.created:m,""));while(ymd(d)<=end){a.push(ymd(d));d.setDate(d.getDate()+7);}return a;})();
 const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 const fmtD=v=>v==null?"–":(v<10?v.toFixed(1):Math.round(v))+"d";
-function bugRows(){return BUGS.filter(t=>(!bMod.value||t.mods.includes(bMod.value))&&(!bPrio.value||t.prio===bPrio.value)&&(!bAssg.value||t.assignee===bAssg.value)&&(!bRca.value||t.rca===bRca.value));}
+function bugRows(){return (bMod.value===UNA?BUGS_U:BUGS).filter(t=>(!bMod.value||t.mods.includes(bMod.value))&&(!bPrio.value||t.prio===bPrio.value)&&(!bAssg.value||t.assignee===bAssg.value)&&(!bRca.value||t.rca===bRca.value));}
 
 const bBase=document.getElementById("b-base");
 let baseM="2026-06",baseW="";
@@ -595,7 +598,7 @@ function renderBugs(){
   document.getElementById("b-kpis").innerHTML=K.map(([l,v,n])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
   // trend
   const cr=P.map(p=>rows.filter(t=>t[key]===p).length),op=P.map(p=>rows.filter(t=>t[key]===p&&t.cat!=="Done").length);
-  const nfpRows=NFP.filter(t=>(!bMod.value||t.mods.includes(bMod.value))&&(!bPrio.value||t.prio===bPrio.value));
+  const nfpRows=NFP.filter(t=>(!bMod.value||(bMod.value===UNA?!t.mods.length:t.mods.includes(bMod.value)))&&(!bPrio.value||t.prio===bPrio.value));
   const nf=P.map(p=>nfpRows.filter(t=>t[key]===p).length);
   const S=[{name:"EE bugs",color:"--bug",values:cr,shape:"tri"},{name:"NFP bugs",color:"--nfp",values:nf}];const TO=chgOpts(cr,P);TO.ee=1;
   document.getElementById("b-trend-t").textContent=`Bugs created per ${gran}`;
